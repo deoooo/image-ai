@@ -1,14 +1,46 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { GeneratedImage } from "@/types";
-import { Download, ExternalLink } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, CircleAlert } from "lucide-react";
 
 interface ImageGalleryProps {
   images: GeneratedImage[];
 }
 
+function PromptPreview({ prompt }: { prompt: string }) {
+  const [feedback, setFeedback] = useState<"idle" | "copied" | "error">("idle");
+  const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(reset.current), []);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setFeedback("copied");
+    } catch {
+      setFeedback("error");
+    }
+    clearTimeout(reset.current);
+    reset.current = setTimeout(() => setFeedback("idle"), 1200);
+  }
+
+  const Icon = feedback === "copied" ? Check : feedback === "error" ? CircleAlert : Copy;
+  return (
+    <div className="flex h-full flex-col items-start justify-between gap-2 bg-gray-50 p-4">
+      <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700">{prompt}</p>
+      {prompt.trim() && (
+        <button type="button" aria-label="Copy full text" onClick={copyPrompt}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600">
+          <Icon aria-hidden="true" className="h-5 w-5" />
+        </button>
+      )}
+      <span role="status" className="sr-only">{feedback === "copied" ? "Copied" : feedback === "error" ? "Copy failed" : ""}</span>
+    </div>
+  );
+}
+
 export function ImageGallery({ images }: ImageGalleryProps) {
+  const [failedUrls, setFailedUrls] = useState<Record<string, string>>({});
   if (images.length === 0) {
     return (
       <div className="text-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-200">
@@ -24,11 +56,15 @@ export function ImageGallery({ images }: ImageGalleryProps) {
           key={image.id}
           className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shadow-sm hover:shadow-md transition-all"
         >
-          {image.url ? (
+          {image.url && failedUrls[image.id] !== image.url ? (
             // Completed image
             <>
               <img
                 src={image.url}
+                onError={(event) => {
+                  const url = event.currentTarget.getAttribute("src");
+                  if (url) setFailedUrls((previous) => ({ ...previous, [image.id]: url }));
+                }}
                 alt={image.prompt}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
@@ -62,6 +98,8 @@ export function ImageGallery({ images }: ImageGalleryProps) {
                 </div>
               </div>
             </>
+          ) : image.url || image.progress === undefined ? (
+            <PromptPreview prompt={image.prompt} />
           ) : (
             // Generating placeholder with circular progress
             <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50">

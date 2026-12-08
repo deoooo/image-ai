@@ -8,7 +8,7 @@ interface ImageGalleryProps {
   images: GeneratedImage[];
 }
 
-function PromptPreview({ prompt }: { prompt: string }) {
+function CopyPromptButton({ prompt }: { prompt: string }) {
   const [feedback, setFeedback] = useState<"idle" | "copied" | "error">("idle");
   const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(reset.current), []);
@@ -25,16 +25,23 @@ function PromptPreview({ prompt }: { prompt: string }) {
   }
 
   const Icon = feedback === "copied" ? Check : feedback === "error" ? CircleAlert : Copy;
+  if (!prompt.trim()) return null;
+  return (
+    <>
+      <button type="button" aria-label="Copy full text" onClick={copyPrompt}
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600">
+        <Icon aria-hidden="true" className="h-5 w-5" />
+      </button>
+      <span role="status" className="sr-only">{feedback === "copied" ? "Copied" : feedback === "error" ? "Copy failed" : ""}</span>
+    </>
+  );
+}
+
+function PromptPreview({ prompt }: { prompt: string }) {
   return (
     <div className="flex h-full flex-col items-start justify-between gap-2 bg-gray-50 p-4">
       <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700">{prompt}</p>
-      {prompt.trim() && (
-        <button type="button" aria-label="Copy full text" onClick={copyPrompt}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600">
-          <Icon aria-hidden="true" className="h-5 w-5" />
-        </button>
-      )}
-      <span role="status" className="sr-only">{feedback === "copied" ? "Copied" : feedback === "error" ? "Copy failed" : ""}</span>
+      <CopyPromptButton prompt={prompt} />
     </div>
   );
 }
@@ -68,11 +75,12 @@ export function ImageGallery({ images }: ImageGalleryProps) {
                 alt={image.prompt}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(any-pointer:coarse)]:opacity-100 transition-opacity duration-300">
                 <div className="absolute bottom-0 left-0 right-0 p-4">
-                  <p className="text-white text-sm line-clamp-2 mb-2">
-                    {image.prompt}
-                  </p>
+                  <div className="mb-2 flex items-end justify-between gap-2">
+                    <p className="min-w-0 break-words text-white text-sm line-clamp-2">{image.prompt}</p>
+                    <CopyPromptButton prompt={image.prompt} />
+                  </div>
                   <div className="flex items-center gap-2">
                     <a
                       href={image.url}
